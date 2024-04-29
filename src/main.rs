@@ -53,14 +53,14 @@ async fn main() {
         }
     }
 
+    // Initialize SOURCE client
+    let mut es_client = utils::create_es_client(config.get_endpoint())
+        .await
+        .expect("Create source elastic client failed!");
+    es_client.print_server_info();
+
     for index in config.get_indices() {
         let index_name = index.get_name();
-
-        // Initialize SOURCE client
-        let mut source_es_client = utils::create_es_client(config.get_endpoint())
-            .await
-            .expect("Create source elastic client failed!");
-        source_es_client.print_server_info();
 
         // if index.is_copy_mapping() {
         //     info!(
