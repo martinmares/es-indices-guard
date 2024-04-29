@@ -4,7 +4,8 @@ use std::vec;
 // use logging_timer::time;
 // use serde_json::Value;
 
-use crate::conf::Endpoint;
+use crate::conf::{Endpoint, Index};
+use crate::models::index_settings::IndexSettings;
 // use crate::models::scroll_response::{Document, ScrollResponse};
 use crate::models::server_info::ServerInfo;
 use log::{debug, info};
@@ -20,9 +21,6 @@ pub struct EsClient {
     endpoint: Endpoint,
     http_client: Client,
     server_info: Option<ServerInfo>,
-    current_size: u64,
-    total_size: u64,
-    docs_counter: u64,
 }
 
 fn inject_auth(request_builder: RequestBuilder, endpoint: Endpoint) -> RequestBuilder {
@@ -41,9 +39,6 @@ impl EsClient {
             endpoint,
             http_client,
             server_info: None,
-            current_size: 0,
-            total_size: 0,
-            docs_counter: 0,
         }
     }
 
@@ -187,6 +182,66 @@ impl EsClient {
         self.server_info = self.server_info().await;
     }
 
+    pub async fn check_settings(&mut self, index: &Index) -> &Self {
+        let index_name = index.get_name();
+        let resp = self
+            .call_get(&format!("/{}/_settings", index_name), &vec![], &vec![])
+            .await;
+
+        if let Some(value) = resp {
+            let json_value_result: Result<serde_json::Value, serde_json::Error> =
+                serde_json::from_str(&value);
+            if let Ok(json_value) = json_value_result {
+                if let Some(obj) = json_value.as_object() {
+                    let keys = obj.keys();
+                    if keys.len() >= 1 {
+                        for real_index_name in keys {
+                            info!("Real index name: {:#?}", real_index_name);
+                            if let Some(real_index_val) = obj.get(real_index_name) {
+                                let index_settings_from: Result<IndexSettings, serde_json::Error> =
+                                    serde_json::from_value(real_index_val.clone());
+                                if let Ok(index_settings) = index_settings_from {
+                                    debug!("IndexSettings loaded: {:?}", index_settings);
+                                    if let Some(checks) = index.get_checks() {
+                                        for check in checks {
+                                            match check {
+                                                crate::conf::Check::NumberOfShards {
+                                                    number_of_shards,
+                                                    repair: _,
+                                                } => {
+                                                    info!(
+                                                        "number_of_shards? {:?}",
+                                                        *number_of_shards
+                                                            == index_settings
+                                                                .get_number_of_shards()
+                                                    )
+                                                }
+                                                crate::conf::Check::NumberOfReplicas {
+                                                    number_of_replicas,
+                                                    repair: _,
+                                                } => {
+                                                    info!(
+                                                        "number_of_replicas? {:?}",
+                                                        *number_of_replicas
+                                                            == index_settings
+                                                                .get_number_of_replicas()
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    // if index_settings.get_number_of_shards() ==
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        self
+    }
+
     pub fn print_server_info(&mut self) {
         if let Some(server_info) = &self.server_info {
             info!(
@@ -199,17 +254,5 @@ impl EsClient {
                 server_info.get_lucene_version()
             );
         }
-    }
-
-    pub fn get_current_size(&self) -> u64 {
-        self.current_size
-    }
-
-    pub fn get_total_size(&self) -> u64 {
-        self.total_size
-    }
-
-    pub fn get_docs_counter(&self) -> u64 {
-        self.docs_counter
     }
 }

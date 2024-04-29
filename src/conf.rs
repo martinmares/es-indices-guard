@@ -29,30 +29,27 @@ pub struct BasicAuth {
 pub struct Index {
     name: String,
     #[serde(default)]
-    check_settings: Option<Vec<Setting>>,
+    checks: Option<Vec<Check>>,
 }
 
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct Setting {
-    name: String,
-    value: String,
-    data_type: DataType,
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum Check {
+    NumberOfShards {
+        number_of_shards: u64,
+        #[serde(default = "default_repair")]
+        repair: bool,
+    },
+    NumberOfReplicas {
+        number_of_replicas: u64,
+        #[serde(default = "default_repair")]
+        repair: bool,
+    },
 }
 
-#[derive(Debug, Serialize, Deserialize, Clone)]
-enum DataType {
-    Number,
-    String,
+fn default_repair() -> bool {
+    false
 }
-
-// impl Default for CheckSettings {
-//     fn default() -> Self {
-//         Self {
-//             number_of_shards: 1,
-//             number_of_replicas: 1,
-//         }
-//     }
-// }
 
 impl Config {
     pub fn get_indices(&self) -> &Vec<Index> {
@@ -112,10 +109,18 @@ impl Index {
     pub fn get_name(&self) -> &String {
         &self.name
     }
-    // pub fn get_number_of_shards(&self) -> u64 {
-    //     *&self.number_of_shards
-    // }
-    // pub fn get_number_of_replicas(&self) -> u64 {
-    //     *&self.number_of_replicas
-    // }
+    pub fn is_checks(&self) -> bool {
+        if let Some(_) = &self.checks {
+            true
+        } else {
+            false
+        }
+    }
+    pub fn get_checks(&self) -> &Option<Vec<Check>> {
+        if let Some(_) = &self.checks {
+            &self.checks
+        } else {
+            &None
+        }
+    }
 }

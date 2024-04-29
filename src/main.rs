@@ -35,12 +35,6 @@ async fn main() {
 
     info!("Args config_path={:?}", config_path);
 
-    // let config = if let Ok(value) = conf::Config::with_layers(&[Layer::Yaml(config_path.clone())]) {
-    //     value
-    // } else {
-    //     panic!("Failed to load config file with name {:?}!", config_path)
-    // };
-
     let config: conf::Config;
 
     match conf::Config::with_layers(&[Layer::Yaml(config_path.clone())]) {
@@ -62,15 +56,7 @@ async fn main() {
     for index in config.get_indices() {
         let index_name = index.get_name();
 
-        // if index.is_copy_mapping() {
-        //     info!(
-        //         "Copying mapping for {} (from: {}, to: {})",
-        //         index_name, from, to
-        //     );
-        //     source_es_client
-        //         .copy_mappings_to(&mut destination_es_client, index)
-        //         .await;
-        // }
+        es_client.check_settings(index).await;
 
         memory_stats!();
 
