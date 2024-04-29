@@ -29,25 +29,30 @@ pub struct BasicAuth {
 pub struct Index {
     name: String,
     #[serde(default)]
-    check_settings: Option<CheckSettings>,
+    check_settings: Option<Vec<Setting>>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct CheckSettings {
-    #[serde(default)]
-    number_of_shards: u64,
-    #[serde(default)]
-    number_of_replicas: u64,
+pub struct Setting {
+    name: String,
+    value: String,
+    data_type: DataType,
 }
 
-impl Default for CheckSettings {
-    fn default() -> Self {
-        Self {
-            number_of_shards: 1,
-            number_of_replicas: 1,
-        }
-    }
+#[derive(Debug, Serialize, Deserialize, Clone)]
+enum DataType {
+    Number,
+    String,
 }
+
+// impl Default for CheckSettings {
+//     fn default() -> Self {
+//         Self {
+//             number_of_shards: 1,
+//             number_of_replicas: 1,
+//         }
+//     }
+// }
 
 impl Config {
     pub fn get_indices(&self) -> &Vec<Index> {

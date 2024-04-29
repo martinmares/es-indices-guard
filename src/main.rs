@@ -53,7 +53,7 @@ async fn main() {
         }
     }
 
-    // Initialize SOURCE client
+    // Initialize ES client
     let mut es_client = utils::create_es_client(config.get_endpoint())
         .await
         .expect("Create source elastic client failed!");
