@@ -4,11 +4,11 @@ use std::vec;
 // use logging_timer::time;
 // use serde_json::Value;
 
-use crate::conf::{Endpoint, Index};
+use crate::conf::{Check, Endpoint, Index};
 use crate::models::index_settings::IndexSettings;
 // use crate::models::scroll_response::{Document, ScrollResponse};
 use crate::models::server_info::ServerInfo;
-use log::{debug, info};
+use log::{debug, info, warn};
 
 use reqwest::{Client, RequestBuilder};
 
@@ -193,44 +193,54 @@ impl EsClient {
                 serde_json::from_str(&value);
             if let Ok(json_value) = json_value_result {
                 if let Some(obj) = json_value.as_object() {
-                    let keys = obj.keys();
-                    if keys.len() >= 1 {
-                        for real_index_name in keys {
-                            info!("Real index name: {:#?}", real_index_name);
-                            if let Some(real_index_val) = obj.get(real_index_name) {
-                                let index_settings_from: Result<IndexSettings, serde_json::Error> =
-                                    serde_json::from_value(real_index_val.clone());
-                                if let Ok(index_settings) = index_settings_from {
-                                    debug!("IndexSettings loaded: {:?}", index_settings);
-                                    if let Some(checks) = index.get_checks() {
-                                        for check in checks {
-                                            match check {
-                                                crate::conf::Check::NumberOfShards {
-                                                    number_of_shards,
-                                                    repair: _,
-                                                } => {
-                                                    info!(
-                                                        "number_of_shards? {:?}",
-                                                        *number_of_shards
-                                                            == index_settings
-                                                                .get_number_of_shards()
-                                                    )
-                                                }
-                                                crate::conf::Check::NumberOfReplicas {
-                                                    number_of_replicas,
-                                                    repair: _,
-                                                } => {
-                                                    info!(
-                                                        "number_of_replicas? {:?}",
-                                                        *number_of_replicas
-                                                            == index_settings
+                    if !obj.contains_key("error") && !obj.contains_key("status") {
+                        let keys = obj.keys();
+                        if keys.len() >= 1 {
+                            for real_index_name in keys {
+                                info!("Real index name: {:#?}", real_index_name);
+                                if let Some(real_index_val) = obj.get(real_index_name) {
+                                    let index_settings_from: Result<
+                                        IndexSettings,
+                                        serde_json::Error,
+                                    > = serde_json::from_value(real_index_val.clone());
+                                    if let Ok(index_settings) = index_settings_from {
+                                        debug!("IndexSettings loaded: {:?}", index_settings);
+                                        if let Some(checks) = index.get_checks() {
+                                            for check in checks {
+                                                match check {
+                                                    Check::NumberOfShards {
+                                                        number_of_shards,
+                                                        repair,
+                                                    } => {
+                                                        if *number_of_shards
+                                                            != index_settings.get_number_of_shards()
+                                                        {
+                                                            if *repair {
+                                                                warn!("Can't repair number of shards, create new index with correct settings!")
+                                                            }
+                                                        } else {
+                                                            info!("Number of shards is same as you expected")
+                                                        }
+                                                    }
+                                                    Check::NumberOfReplicas {
+                                                        number_of_replicas,
+                                                        repair,
+                                                    } => {
+                                                        if *number_of_replicas
+                                                            != index_settings
                                                                 .get_number_of_replicas()
-                                                    )
+                                                        {
+                                                            if *repair {
+                                                                warn!("=== REPAIR THIS ===");
+                                                            }
+                                                        } else {
+                                                            info!("Number of replicas is same as you expected")
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-                                    // if index_settings.get_number_of_shards() ==
                                 }
                             }
                         }

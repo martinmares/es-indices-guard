@@ -55,6 +55,7 @@ async fn main() {
 
     for index in config.get_indices() {
         let index_name = index.get_name();
+        info!("Checking index {}!", index_name);
 
         es_client.check_settings(index).await;
 
