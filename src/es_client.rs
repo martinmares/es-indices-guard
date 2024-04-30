@@ -8,6 +8,7 @@ use crate::conf::{Check, Endpoint, Index};
 use crate::models::index_settings::IndexSettings;
 // use crate::models::scroll_response::{Document, ScrollResponse};
 use crate::models::server_info::ServerInfo;
+use crate::models::setting::SettingValue;
 use log::{debug, info, warn};
 
 use reqwest::{Client, RequestBuilder};
@@ -182,6 +183,51 @@ impl EsClient {
         self.server_info = self.server_info().await;
     }
 
+    async fn fix_setting(
+        &mut self,
+        index_name: String,
+        setting_name: String,
+        setting_value: SettingValue,
+    ) -> &Self {
+        // Update API: https://www.elastic.co/guide/en/elasticsearch/reference/current/indices-update-settings.html
+        let headers = &vec![
+            ("Content-Type".to_string(), "application/json".to_string()),
+            ("Accept-encoding".to_string(), "gzip".to_string()),
+        ];
+        match setting_value {
+            SettingValue::NumberValue(number_value) => {
+                let resp = self
+                    .call_put(
+                        &format!("/{}/_settings", index_name),
+                        &vec![],
+                        &headers,
+                        &format!(
+                            "{{ \"index\" : {{ \"{}\" : {} }} }}",
+                            setting_name, number_value
+                        ),
+                    )
+                    .await;
+                info!("Fix settings resp: {:?}", resp);
+            }
+            SettingValue::StringValue(string_value) => {
+                let resp = self
+                    .call_put(
+                        &format!("/{}/_settings", index_name),
+                        &vec![],
+                        &headers,
+                        &format!(
+                            "{{ \"index\" : {{ \"{}\" : \"{}\" }} }}",
+                            setting_name, string_value
+                        ),
+                    )
+                    .await;
+                info!("Fix settings resp: {:?}", resp);
+            }
+        }
+
+        self
+    }
+
     pub async fn check_settings(&mut self, index: &Index) -> &Self {
         let index_name = index.get_name();
         let resp = self
@@ -231,7 +277,19 @@ impl EsClient {
                                                                 .get_number_of_replicas()
                                                         {
                                                             if *repair {
-                                                                warn!("=== REPAIR THIS ===");
+                                                                self.fix_setting(
+                                                                    real_index_name.clone(),
+                                                                    "number_of_replicas"
+                                                                        .to_string(),
+                                                                    SettingValue::NumberValue(
+                                                                        *number_of_replicas,
+                                                                    ),
+                                                                )
+                                                                .await;
+                                                                info!(
+                                                                    "Settings \"{}\" fixed!",
+                                                                    "number_of_replicas"
+                                                                );
                                                             }
                                                         } else {
                                                             info!("Number of replicas is same as you expected")
