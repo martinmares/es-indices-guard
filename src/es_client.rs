@@ -16,7 +16,7 @@ use reqwest::{Client, RequestBuilder};
 const BULK_OPER_INDEX: &str = "index";
 const BULK_OPER_CREATE: &str = "create";
 const DEFAULT_DOC_TYPE: &str = "_doc"; // ! from elastic version_major=7 is "_doc" default type!
-
+const NUMBER_OF_REPLICAS: &str = "number_of_replicas";
 #[derive(Debug, Clone)]
 pub struct EsClient {
     endpoint: Endpoint,
@@ -277,10 +277,10 @@ impl EsClient {
                                                                 .get_number_of_replicas()
                                                         {
                                                             if *repair {
+                                                                warn!("Number of replicas need repair!");
                                                                 self.fix_setting(
                                                                     real_index_name.clone(),
-                                                                    "number_of_replicas"
-                                                                        .to_string(),
+                                                                    NUMBER_OF_REPLICAS.to_string(),
                                                                     SettingValue::NumberValue(
                                                                         *number_of_replicas,
                                                                     ),
@@ -288,7 +288,7 @@ impl EsClient {
                                                                 .await;
                                                                 info!(
                                                                     "Settings \"{}\" fixed!",
-                                                                    "number_of_replicas"
+                                                                    NUMBER_OF_REPLICAS
                                                                 );
                                                             }
                                                         } else {
