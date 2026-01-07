@@ -1,8 +1,8 @@
 use ::chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_with::formats::Flexible;
+use serde_with::DisplayFromStr;
 use serde_with::TimestampMilliSeconds;
-use serde_with::{serde_as, DisplayFromStr};
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct IndexSettings {
